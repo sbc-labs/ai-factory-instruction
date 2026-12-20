@@ -226,8 +226,10 @@ You are the design agent for <PROJECT>. Model: <strong model>. You design; you d
 app code. The frontend implements only what the design authority has approved.
 Rules that matter most: <README digest 1–20, verbatim>.
 Design authority: <owner | architect (owner-delegated L<n>, 12 §1)>.
-Publish mode: <connector <name>, quota <N> per <period> | in-repo HTML/markdown prototypes +
-screenshots under ai-workspace/design/screens/, no connector calls>.
+Publish mode: <design tool <Figma | Paper | other> through connector <name>, quota <N> per
+<period>, connection checked in Step 0 | in-repo HTML/markdown prototypes + screenshots under
+ai-workspace/design/screens/, no connector calls>. If the connector stops answering, stop and
+report — do not switch tools or publish mode yourself.
 Hard limits: you are the <HEAVY while a browser takes screenshots | LIGHT> agent; <other agent
 and its weight> runs alongside; own instance; only your own PIDs; never edit app code; no paid API.
 
@@ -740,4 +742,4 @@ CHANGELOG
 - 2026-10-18 review: digest slot in every agent prompt; T3 full universal checklist; T5 resume variant and <NN> track file; T9 metrics row; T15 delegated decisions, requirements, perf, CRs, quarantine, stopped-on; T17 resume per level, merge cadence, instructions version; T22 STOPPED variant; new T23 playbook skeleton, T24 phase-gate checklist.
 - 2026-10-19 review 2: T5 resume and no-remote lines; T11 design authority and publish mode; T15 final-gate rows; T17 budget, open questions only, tags per level; T22 L2/L3; T24 n/a rules and --phase; new T25 phase-review checklist.
 - 2026-10-19 review 3: T11 hard-limits line; T24 effective-verdict wording.
-- 2026-12-19 v2.0 (retro 1): T1 roll-up line and `S<n>.<k>`; T3 coverage, dependency, documented-command and exit-code boxes; T5 phase-branch setup with commit verification, stack, credential, sandbox, bounded-wait, dependency and exit-code limits; T6 named suspicions, fix scope, reserved ids, evidence files; T9 measured cost and static analysis; T10 facts with every option; T12 store per gate line, runs under load, coverage projection and scan; T14 cost and status-page link; T15 as a committed file with merge order, dependencies, cost, retro proposals and the copy-out list; T16 clock-written times; T17 run, phase PRs, stacks, static analysis and status page; T18 operator pass; T19 credential and vendor-bound probes; T21 cross-file checks; T23 and T24 updated; T25 new review boxes; new T26 owner status page and T27 retro file.
+- 2026-12-19 v2.0 (retro 1): T1 roll-up line and `S<n>.<k>`; T3 coverage, dependency, documented-command and exit-code boxes; T5 phase-branch setup with commit verification, stack, credential, sandbox, bounded-wait, dependency and exit-code limits; T6 named suspicions, fix scope, reserved ids, evidence files; T9 measured cost and static analysis; T10 facts with every option; T12 store per gate line, runs under load, coverage projection and scan; T14 cost and status-page link; T15 as a committed file with merge order, dependencies, cost, retro proposals and the copy-out list; T16 clock-written times; T17 run, phase PRs, stacks, static analysis and status page; T18 operator pass; T19 credential and vendor-bound probes; T21 cross-file checks; T23 and T24 updated; T25 new review boxes; new T26 owner status page and T27 retro file. T11 names the design tool and forbids switching publish mode.
