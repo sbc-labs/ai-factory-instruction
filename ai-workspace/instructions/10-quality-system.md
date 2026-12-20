@@ -86,7 +86,7 @@ build batches → merges → phase reviews (+ security review when in scope) →
 - **Mutation testing on pure logic** (e.g. Stryker, mutmut) at the final gate, or at phases that add core rules: a surviving mutant in a state machine or money calculation means a test cannot fail when it should. Target a mutation score for the pure packages only; never on I/O shells. (Hand-made mutation probes after a coverage push are not optional — §1.)
 - **Generated API documentation** from the shared schemas (e.g. OpenAPI), built by a root script and checked in the contract check so it cannot drift.
 - **Property-based tests** for parsers, state transitions and money arithmetic.
-- **Pre-push hook** running the check and the secret scan (02 Step 5) — recommended for every project; it costs nothing.
+- (The pre-push hook running the check and the secret scan is not optional — 02 Step 5, 01 "Commits and pushing"; where a project uses the platform's free CI instead, the CI run is the final check.)
 
 ## 9. Evals for AI features (prompts, agents, model calls)
 
@@ -105,7 +105,7 @@ An AI team writes code continuously, so every phase's work is checked by an anal
 - **The gate depends on the server's web API and the scanner only.** A session-bound connector to the server may be used to read issues when it happens to be connected, and its state is reported, but no gate step depends on it: subagents and scripts must get the same answer.
 - **Scope: the product only.** Exclude `ai-workspace/**`, `docs/**` and `product-documents/**` (the first scan of one project analysed mostly the instruction tools). The coverage scope equals the analysis scope from the first scan: if tooling is analysed, its coverage is collected too, child processes included. Permanent configuration files never name build-time paths (01 "Folder roles").
 - **Readiness in the first infra task** (02 Step 3): scopes aligned, command-line entry files thin over unit-tested modules, external tools started by absolute path, and a dry-run scan of the scaffold passing before the first feature task.
-- **At every phase gate** (04): scan after the test suites, with their coverage reports, versioned by phase so that "new code" is that phase's work. The quality gate must be green. Each issue becomes a fix task `S<n>.<k>` in the phase; a suppression needs an architect ruling with the reason. A fix re-runs the whole gate (04).
+- **At every phase gate** (04): scan after the test suites, with their coverage reports, versioned by phase so that "new code" is that phase's work. The quality gate must be green. Each issue becomes a fix task `S<n>.<k>` in the phase; a suppression needs an architect ruling with the reason. A fix re-runs the architect's whole re-run (04 "The gate").
 - **Find it before the gate.** The gate fixer scans and projects new-code coverage before the architect's run (06 T12). Rules that have already cost a gate go into the local lint where the linter supports them, or into `tools.json` `banned` so `diff-review.py` flags them at every merge (03 "Merging").
 - **Coverage thresholds** come from the spec; when it names none: 90 % lines and branches on product source, 80 % on new code at the quality gate (02 Step 5).
 - **A final analysis before hand-over**, on the hand-over tip.

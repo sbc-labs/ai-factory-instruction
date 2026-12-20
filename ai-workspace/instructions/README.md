@@ -35,9 +35,9 @@ Nothing in here names a specific product; everything product-specific belongs in
 
 1. **Mock mode only.** No agent ever calls a paid API, not even "to check"; test harnesses force mock modes and empty keys even when a live `.env` exists. Only the owner spends money, explicitly, every time (05).
 2. **The spec wins** over the plan; the plan over memory. Agents never change a spec decision — propose in the decisions log; behaviour changes after plan approval are change requests (01, 11).
-3. **Read the cited source every time**, copy exact values; after a context compaction, re-read the state files before acting (05, 12 §4).
+3. **Read the cited source every time**, copy exact values; after a context compaction, re-read per 12 §4 before acting — in full at a phase boundary, the short list mid-phase — and say what was read and what was skipped (05, 12 §4).
 4. **Stay inside the machine budget:** N agents, one heavy on small machines, S stacks — a stack is always complete, never partial; gates, expensive tests and load tests take the whole machine; only your own PIDs, instances, volumes and ports; leave nothing running (08, 05).
-5. **Commit every green step (≤ 30 min); push only after a green check with `&&`; never force-push or rewrite a pushed branch; never push the default or the feature branch — phases reach the feature branch through PRs merged in order with merge commits; implementers never merge** (01).
+5. **Commit every green step (≤ 30 min); push only after a green check with `&&`; never force-push or rewrite a pushed branch; never push commits to the feature branch after creating it, nor to the default branch unless the kickoff allows it — phases reach the feature branch through PRs merged in order with merge commits; implementers never merge** (01).
 6. **No placeholders; never loosen a test or schema; a fix comes with a test that fails without it** (05).
 7. **Fresh eyes:** plan reviewers, track reviewers, QA, security reviewers and gate fixers are new agents with no history — never a model switch in the implementer's session (00, 12 §2).
 8. **Gates are binary** and run in the fixed order: gate fixer first, then the architect re-run alone, then trace-audit and perf-compare (04).
@@ -80,7 +80,9 @@ A kickoff prompt is the only thing a fresh session reads first, and a fresh sess
 Run settings
 - Run name: <run, default v1> → feature branch feature/<run>; phase branches build/<run>/p<n>;
   agent branches agent/<run>/p<n>-<track> (01 "Branching").
-- Default branch: <name>; pushes to it: <pull requests only (default) | direct pushes allowed>.
+- Default branch: <name>; planning commits reach it by: <one pull request that I merge (default)
+  | direct pushes>. If I approve the plan before merging that pull request, branch the build
+  from the planning branch — never wait for the merge.
 - Phase PRs are merged by: <me (default) | you, in order, right after each gate>. Phases are
   stacked: never wait for a merge.
 - Autonomy level: L<1|2|3> (12 §1). Delegations: <designs, rulings, budget re-size, … | none>.
@@ -133,8 +135,8 @@ docs and START_PROMPT files and commit them, but no application code.
    Owns / Do / Tests / Done when with exact values. Run tools/checklist-gen.py and
    tools/plan-audit.py, read its warnings, and include the PASS output in the commit.
 7. Spawn the fresh plan reviewer (06 T21) and fix its S1 findings.
-8. Commit each planning step to a plan/<topic> branch and open a pull request into the default
-   branch (or push directly if I allowed that above). Stop and show me the plan, the reviewer's
+8. Commit each planning step to one plan/<topic> branch and open one pull request into the
+   default branch (or push directly if I allowed that above). Stop and show me the plan, the reviewer's
    verdict, the decisions you made on my behalf, and what needs my approval, before any code is
    written.
 9. Keep START_PROMPT.md current (State + pending decisions) and commit it before you stop.
@@ -154,19 +156,21 @@ Step 0, re-sized after the first gate.
    analysis pre-check, dependency list, docs/ logs + .gitattributes, START_PROMPT, in-flight,
    retro.md, AGENTS.md + BUILD_RULES.md); fix the spec as a new version — ask me only the
    always-stop questions (12 §1), decide the rest with the recommended option and record each as
-   owner-delegated; write the plan (02–07, 10); plan-audit PASS; each step through a plan/<topic>
-   pull request (or a direct push if I allowed it).
-3. Spawn the fresh plan reviewer (06 T21). <L3: on READY, merge the planning pull requests if I
-   delegated that, and start building without waiting for me | L2: send me the verdict and the
-   plan, then wait for "plan approved">.
-4. Build per 03: create feature/<run> from the default branch (the approved plan), then
+   owner-delegated; write the plan (02–07, 10); plan-audit PASS; one plan/<topic> branch with
+   a commit per step and one pull request (or direct pushes if I allowed them).
+3. Spawn the fresh plan reviewer (06 T21). <L3: on READY start building without waiting for me
+   or for the planning pull request to be merged | L2: send me the verdict and the plan, then
+   wait for "plan approved">.
+4. Build per 03: create feature/<run> from the commit that holds the approved plan (the default
+   branch if the planning pull request is merged, otherwise the planning branch), then
    build/<run>/p0; build the status page (06 T26) before the first spawn; watchdog (08 §6);
    implementers Sonnet-class with T5 within the budget; you merge agent work into the phase
    branch; reviews, security, QA, hygiene, gate fixer and the gate (incl. static analysis) per 04
-   and 10. At every passed gate: tag, open the phase pull request (base = the previous phase's
+   and 10; the retro entries are written before the tag (04 step 7). At every passed gate, the
+   phase close of 03 in its order: open the phase pull request (base = the previous phase's
    branch while its pull request is open, otherwise feature/<run>), start the next phase branch
-   from the tagged tip at once, refresh the status page, write the retro entries, and tell me it
-   is a good moment to compact. Never wait for a merge. Escalate per 12 §3. START_PROMPT State
+   from the tagged tip at once, retarget earlier pull requests, refresh the status page, and
+   tell me it is a good moment to compact. Never wait for a merge. Escalate per 12 §3. START_PROMPT State
    at every merge.
 5. Never spend money; mock mode only; stop only for the always-stop list; log blockers and
    continue, taking the rest of the phase to a pre-gate run meanwhile.
@@ -182,13 +186,14 @@ Plan approved. Wait for my click-through at each gate (04 step 5); never wait fo
 
 <Run settings block, filled in — autonomy L1>
 
-Follow ai-workspace/instructions/03-execution-procedure.md: once the planning pull requests are
-merged, create feature/<run> from the default branch and build/<run>/p0 from it; if anything in
+Follow ai-workspace/instructions/03-execution-procedure.md: create feature/<run> from the commit
+that holds the approved plan (the default branch if I merged the planning pull request, otherwise
+the planning branch) and build/<run>/p0 from it; if anything in
 this prompt differs from the written plan, align the plan first, as its own commit; build the
 status page (06 T26); start the watchdog (08 §6); spawn implementers within the machine budget
 with the models in 00 and the T5 prompt; merge per 03 "Merging"; then the phase reviews and the
-gate per 04 (incl. static analysis); at every passed gate the phase close of 03 (tag, phase pull
-request, next phase branch from the tagged tip, status page, retro entries). Report at every gate
+gate per 04 (incl. static analysis); the retro entries before each tag (04 step 7); at every passed gate the
+phase close of 03 (phase pull request, next phase branch from the tagged tip, status page). Report at every gate
 (06 T14). Never spend money. Mock mode only. Stop only when blocked on something only I can do.
 ```
 
@@ -197,8 +202,8 @@ request, next phase branch from the tagged tip, status page, retro entries). Rep
 ```
 <Run settings block, filled in — autonomy L2>
 
-Run autonomously, phase after phase: when a gate passes, do the phase close of 03 (tag, phase
-pull request, next phase branch from the tagged tip) and start the next phase without waiting
+Run autonomously, phase after phase: when a gate passes, do the phase close of 03 (phase pull
+request, next phase branch from the tagged tip, status page) and start the next phase without waiting
 for me or for a merge, until the last gate has passed. The main agent is <model or stronger>;
 implementers Sonnet-class, reviewers and gate fixers Opus-class (00). Commit as you go and push
 after green checks. Never start a phase before the previous gate passed. Never call a paid API.

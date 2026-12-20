@@ -25,7 +25,7 @@ The owner's standing requirement: plans and checklists are written by the strong
 - One box per `Do:` bullet, one per `Tests:` item, one per `Done when:` condition — **generated** from the track file by `tools/checklist-gen.py` so it cannot drift; cross-cutting rules (budget, safety) live as hand-written boxes in the checklist's preamble.
 - Because the checklist is derived, a task's `Do:` bullets must each be a single verifiable action (one box = one thing to prove); a bullet that bundles three actions produces one box hiding two of them.
 - Boxes describe **evidence**, not intent: "`pnpm test:int` green incl. the 11th-login 429 case", not "auth tested".
-- A universal per-PR checklist carries the process boxes so track checklists stay about the task.
+- A universal per-task checklist carries the process boxes so track checklists stay about the task.
 - Ticked in the same commit as the work; a reviewer treats ticks as claims.
 
 ## 3. The readiness gate (before spawning implementers)

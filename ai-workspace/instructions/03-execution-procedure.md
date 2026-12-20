@@ -2,8 +2,8 @@
 
 ## Set-up (once, after plan approval)
 
-1. Apply the approved (or owner-delegated, 12 §1) spec amendments as a new spec version; commit.
-2. Once the planning PRs are merged, create the feature branch `feature/<run>` from the **tip of the default branch** (the commit that holds the approved plan), then the first phase branch `build/<run>/p0` (or `…/pd`) from it; push both; the architect's session works on the phase branch (in its own worktree when sessions are isolated). If the kickoff prompt and the written plan disagree on anything (branch names, who merges, rules added at kickoff), the first commit aligns the plan with the kickoff.
+1. Create the feature branch `feature/<run>` from **the commit that holds the approved plan** — the default branch's tip when the planning PR is merged, otherwise the planning branch's tip; never wait for that merge (01 "Branching") — then the first phase branch `build/<run>/p0` (or `…/pd`) from it; push both (the only push the feature branch ever gets); the architect's session works on the phase branch (in its own worktree when sessions are isolated). If the kickoff prompt and the written plan disagree on anything (branch names, who merges, rules added at kickoff), the first commit aligns the plan with the kickoff.
+2. Apply the approved (or owner-delegated, 12 §1) spec amendments as a new spec version; commit on the phase branch — like every spec, plan and docs change from now until the hand-over.
 3. Set the plan's `00-README.md` status table to the first phase "in progress", with the models and the machine budget (08 §1).
 4. Start the watchdog (08 §6) and record the autonomy level (12 §1), who merges phase PRs and whether per-task PRs are in force (01 "Branching") in the decisions log and START_PROMPT State.
 5. **Build the owner status page** (06 T26) from the plan and the tracking files, before the first implementer is spawned: the standalone `ai-workspace/status-page/status.html` with its generator and data, committed; also published as a hosted live page where the harness offers one (one address for the whole run). Tell the owner the file path and the link.
@@ -23,7 +23,7 @@ spawn implementers within the budget ─▶ each commits per green step ─▶ a
 
 1. The gate's last step has tagged the gate-passed tip `phase/P<n>` and pushed the branch and the tag (04 "The gate", step 8).
 2. Open the phase PR (01 "Branching"): base = the previous phase's branch while its PR is open, otherwise `feature/<run>`; the body is the gate report (06 T14 fields, review verdicts, decisions taken on the owner's behalf in this phase).
-3. Create the next phase branch `build/<run>/p<n+1>` from the tagged tip and continue on it.
+3. Create the next phase branch `build/<run>/p<n+1>` from the tagged tip and continue on it; steps 4–7 are committed there. **After the last phase there is no next branch:** commit the final status page, the final retro and `ai-workspace/HANDOVER_PR.md` to the last phase branch as documentation-only commits while its PR is open (no re-gate, the tag stays; 01 "Branching").
 4. Check the earlier phase PRs: retarget any whose predecessor has been merged; turn new review comments into follow-up tasks `<id>r<k>` of the current phase; if phase PRs are delegated, merge them in order.
 5. Refresh the status page (06 T26: every section from its source, rebuilt, checked, `status.html` committed, republished to the same address) and send the owner the 3–5 line what-changed note.
 6. Stop every agent of the closed phase and confirm none of its processes remains (08 §4a).

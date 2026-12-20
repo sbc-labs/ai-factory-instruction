@@ -1,6 +1,6 @@
 # 02 — Planning procedure (spec → approved plan)
 
-The architect runs this once per project, writing no application code (spec, plan, docs and `START_PROMPT.md` edits only). Each numbered step ends with a commit and a push to a planning branch `plan/<topic>` and reaches the default branch through a PR the owner merges (01 "Branching"; straight to the default branch only when the kickoff's push policy allows it).
+The architect runs this once per project, writing no application code (spec, plan, docs and `START_PROMPT.md` edits only). The whole procedure uses **one** planning branch `plan/<topic>` and one PR into the default branch: each numbered step ends with a commit and a push to that branch, and the PR is opened at Step 7 (01 "Branching"; commits go straight to the default branch only when the kickoff's push policy allows it).
 
 ## Step 0 — Environment and team size
 
@@ -77,14 +77,15 @@ Rules:
     (+ security review when in scope) → follow-ups r<k> → ACCEPTANCE QA (alone; UI/user-facing phases)
     → Q-fixes → hygiene tasks H<n>.<k> → GATE FIXER (alone: real stack, convert mock-only tests, fix integration bugs,
       static-analysis scan clean) → architect gate re-run (alone, rebuilt images; trace-audit + perf-compare
-      + static analysis) → short retro (PROCESS lines + retro.md entries)
-    → tag phase/P<n> → phase PR opened → status page refreshed → START_PROMPT state
-    → next phase branch from the tagged tip (the run does not wait for the PR to be merged)
+      + static analysis) → short retro (PROCESS lines + retro.md entries) → START_PROMPT state
+    → tag phase/P<n> → PHASE CLOSE (03): phase PR opened → next phase branch from the tagged tip
+      (the run does not wait for the PR to be merged) → earlier PRs retargeted → status page refreshed
   ```
   The order shown is for one heavy slot; larger machines overlap steps per 12 §5. The first project needed an integration fix at every gate: tests written against the mock always meet real-stack surprises (seed data, timing, codecs, background work). Plan the gate fixer as a step, not an accident.
 - **Order heavy tasks around the budget.** Tasks that need the heavy slot (renders, browsers, load tests) are sequenced, not paralleled; a medium task can run beside a heavy one. Note in the timeline which tasks are heavy.
 - **The last phase re-runs every earlier gate** (full regression) and ends with an owner hand-over (06 T15).
-- **A light fresh-clone bring-up** (04 "The last phase") is also planned at the first gate that ships the README's start modes, not only at the end.- After each closed phase, record its measured duration in the status table; estimates for remaining phases come from these numbers, not from guesses.
+- **A light fresh-clone bring-up** (04 "The last phase") is also planned at the first gate that ships the README's start modes, not only at the end.
+- After each closed phase, record its measured duration in the status table; estimates for remaining phases come from these numbers, not from guesses.
 
 ## Step 5 — Write the plan files
 
@@ -96,7 +97,7 @@ Standard set in `ai-workspace/plan/` (numbering fixed so prompts can reference t
 | `01-architecture-and-tracks.md` | tracks, ownership table, repo layout, dependency rule, spec amendments, how parallel work is kept safe (contract freeze, mock server, contract test, merge discipline) |
 | `02-api-contract.md` | conventions, error catalogue, every DTO, every endpoint (request/response/errors) with a `Frozen: P<n>` tag, events, transition tables, mock-server behaviour contract |
 | `03-<contract-package>.md` | exact file layout and tasks for the shared package (built first) |
-| `04-infra-track.md`, `05-backend-track.md`, `06-frontend-track.md` | tasks grouped under **one `## Phase P<n> — <title>` heading per phase** — in these files, in `03-<contract-package>.md` and in `11-design-track.md` (`## Phase PD — …`) alike: every file that holds task blocks (hygiene, QA-bug and follow-up tasks of the phase go under the same heading; `checklist-audit.py --phase` selects tasks by these headings and fails on tasks under any other heading); a roll-up tick list under its own `## Tick list` heading at the end (bare tick lines after a task would be read as boxes by the generator) |
+| `04-infra-track.md`, `05-backend-track.md`, `06-frontend-track.md` | tasks grouped under **one `## Phase P<n> — <title>` heading per phase** — in these files, in `03-<contract-package>.md` and in `11-design-track.md` (`## Phase PD — …`) alike: every file that holds task blocks (hygiene, QA-bug and follow-up tasks of the phase go under the same heading; `checklist-audit.py --phase` selects tasks by these headings and fails on tasks under any other heading); a roll-up tick list under its own `## Tick list` heading at the end of every `NN-*-track.md` file, one line `- [ ] <id> · <title>` per task block (bare tick lines after a task would be read as boxes by the generator); the contract-package file's tasks may be listed in its own tick list or in the track's that owns the package (the backend's); `plan-audit.py` fails on a track task without a line and on a line that names no task |
 | `07-phases-and-integration.md` | the timeline tables, SYNC points, gates, pull-forward rule, integration sequence, risk table |
 | `08-coding-agent-playbook.md` | operating manual for implementers (skeleton 06 T23): inputs in priority order, hard rules, task loop, test-command rules, blocked handling, conventions, review hand-off |
 | `09-phase-2-….md` | outline only for anything the spec marks as later |
@@ -138,7 +139,7 @@ Tests: <what must exist and pass>
 Done when: <objective check a reviewer can re-run>
 ```
 
-Task ids are stable once published (`B4.6`); follow-ups get a suffix (`B4.6r1`, `B4.6a`). Track letters are never `M`, `P` or `R` (spec milestones, phases, requirements); `D` is design, `Q` QA bugs, `H` hygiene. Example ids in prose are written in backticks or as `<ID>`: `plan-audit.py` ignores undefined ids inside backticks and flags every other undefined id (and every id in `Depends on:`). Every task cites the spec sections it implements so an implementer reads the source, not the summary.
+Task ids are stable once published (`B4.6`); follow-ups get a suffix (`B4.6r1`, `B4.6a`). Track letters are never `M`, `P` or `R` (spec milestones, phases, requirements); `D` is design, `Q` QA bugs, `H` hygiene, `S` static-analysis fixes (`S<n>.<k>`, 10 §10 — task ids, not the severities S1–S3). Example ids in prose are written in backticks or as `<ID>`: `plan-audit.py` ignores undefined ids inside backticks and flags every other undefined id (and every id in `Depends on:`). Every task cites the spec sections it implements so an implementer reads the source, not the summary.
 
 **Detail level:** written for a weaker model. Exact file paths, exact enum values, exact error codes, exact commands. If the architect would have to make a judgment call while coding, make it now and write it down.
 
@@ -160,7 +161,7 @@ The plan is executed by Sonnet/Haiku-class models. Apply `07-writing-for-impleme
 
 ## Step 7 — Publish and get approval
 
-- Commit the plan to its planning branch; push; open the PR into the default branch. Give the owner the file list, the decisions made on their behalf (flag each), and the two or three things that need their approval (spec amendments, agent/model mix, start of P0).
+- Commit the plan to the planning branch; push; open the one planning PR into the default branch. Give the owner the file list, the decisions made on their behalf (flag each), and the two or three things that need their approval (spec amendments, agent/model mix, start of P0).
 - At autonomy L1/L2 (12 §1): do not write code until the owner says so. At L3: the plan reviewer's READY is the approval; send the owner the same summary and continue with `03-execution-procedure.md`.
 
 CHANGELOG

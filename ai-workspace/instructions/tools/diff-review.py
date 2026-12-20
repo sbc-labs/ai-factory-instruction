@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical pre-merge review of an agent's branch — run by the integrator before every merge.
+"""Mechanical pre-merge review of an agent's branch — run by the architect before every merge.
 
 Usage:
   python3 -I ai-workspace/instructions/tools/diff-review.py --range <base>...<branch> \\
@@ -7,7 +7,7 @@ Usage:
   python3 -I ai-workspace/instructions/tools/diff-review.py --diff <file.diff> \\
           --tree <checkout with the branch's files> --owned '<regex>'
 
-Reports (exit 1 only for a possible secret; otherwise it never blocks — the integrator decides):
+Reports (exit 1 only for a possible secret; otherwise it never blocks — the architect decides):
   1. files changed, added, deleted or renamed OUTSIDE the owned paths (cross-track edits need a
      reason or a ruling) — paths come from the `diff --git` headers, so deletions and renames count;
   2. added lines with banned patterns: `any` types, lint/type suppressions (TS, Python, Go, Rust,

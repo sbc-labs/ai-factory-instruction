@@ -21,7 +21,7 @@ Current version: see the first line of `ai-workspace/instructions/README.md`.
    - static analysis: a local SonarQube server at every gate is the default — have it running, with a token in an environment variable;
    - the project's hard rules.
 5. Open a session with the strongest available model (Opus 5.5 or stronger) in the repository root and paste **one** kickoff prompt from `ai-workspace/instructions/README.md`: "Kickoff prompt for a new project" (L1) or "Kickoff for a fully autonomous project" (L2/L3), with the run-settings block and every `<…>` placeholder filled in.
-6. Answer its batched questions. At L1/L2 reply "Plan approved" when it shows the plan; at L3 it continues on its own. From then on, follow the run on its status page (a standalone `ai-workspace/status-page/status.html`, plus a hosted page where the tool offers one).
+6. Answer its batched questions. When it shows the plan (L1/L2): merge the planning pull request, then reply "Plan approved" — at L1 by pasting the "Kickoff prompt to start building". If you approve without merging, the build branches from the planning branch and does not wait. At L3 it continues on its own. From then on, follow the run on its status page (a standalone `ai-workspace/status-page/status.html`, plus a hosted page where the tool offers one).
 7. To resume in a later session, paste §1 of the project's `START_PROMPT.md`, not the kickoff.
 8. At hand-over, copy `ai-workspace/retro.md` out of the project (see "Improving it") before you remove the build-time folder.
 

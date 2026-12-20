@@ -37,7 +37,7 @@ Agents' shells usually do not load the user's shell profile: version-managed run
 ## 4. Remote and network quirks
 
 - Pushes of many binary files (screenshots) can be reset by the remote. Push in steps through a temporary branch, then push the phase branch and delete the temporary one (01 "Commits and pushing").
-- A permission layer may deny agents `git push` entirely; then agents commit locally and the integrator pushes (01 "Commits and pushing").
+- A permission layer may deny agents `git push` entirely; then agents commit locally and the architect pushes (01 "Commits and pushing").
 - Third-party documentation fetches can fail; when they do, use the installed package's type definitions as the source and record that in the decisions log.
 
 ## 5. Owner-run tooling hand-off

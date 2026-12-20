@@ -80,20 +80,26 @@ def without_changelog(text):
     """The spec minus its changelog text, so a changelog line that starts with an id is a
     reference, never a definition. Skips a heading whose title names a changelog up to the next
     heading of the same or a higher level, and the list directly under a bare CHANGELOG label."""
-    out, skip_level, in_label_list = [], None, False
+    name = r'(?:change\s?log|revision history)'
+    out, skip_level, in_label_list, seen_item = [], None, False, False
     for line in text.splitlines():
         m = re.match(r'^(#{1,6})\s+(.*)$', line)
         if m:
             in_label_list = False
             if skip_level is not None and len(m.group(1)) <= skip_level:
                 skip_level = None
-            if skip_level is None and re.search(r'change\s?log|revision history', m.group(2), re.I):
+            # only a heading that is the changelog and nothing else ("## Changelog", "## 16. Change log"):
+            # "## 13. Releases and changelog" may hold requirement definitions
+            if skip_level is None and re.match(r'^\W*(?:\d+[a-z]?(?:\.\d+)*[.)]?\s+)?(?:the\s+)?' + name + r'\W*$', m.group(2), re.I):
                 skip_level = len(m.group(1))
-        elif skip_level is None and re.match(r'^\s*\**(CHANGELOG|Changelog)\**:?\s*$', line):
-            in_label_list = True
+        elif skip_level is None and re.match(r'^\s*\**' + name + r'\s*:?\s*\**:?\s*$', line, re.I):
+            in_label_list, seen_item = True, False
             continue
         elif in_label_list and not line.strip():
-            in_label_list = False
+            if seen_item:
+                in_label_list = False              # the blank line after the list ends it
+        elif in_label_list:
+            seen_item = True                       # one blank line between the label and its list is fine
         if skip_level is None and not in_label_list:
             out.append(line)
     return '\n'.join(out)

@@ -212,6 +212,13 @@ def main():
         run('checklist-gen.py', plan); rc, out = run('plan-audit.py', plan)
         check('plan-audit warns (without failing) on a path no task owns and on an unobservable "fails if … placed" clause',
               rc == 0 and "W1 05-backend-track.md B1.2: path(s) no task owns: ['apps/worker/src/boot.ts']" in out and 'W2 05-backend-track.md B1.2' in out, out)
+        (plan / '05-backend-track.md').write_text(backend_track(ticks='## Tick list\n' + TICKS + '- [ ] C1.1 · contract schemas\n',
+                                                                b12=task('B1.2', 'Tooling', '—', 'B1.1', owns='`apps/web/src/**/*.ts`, scripts/ (new).',
+                                                                         do='edit `apps/web/src/pages/home.ts`; call `/api/v1/export.csv` and `example.com/a.html`; ratio `1.5/2.0`; run `node_modules/.bin/tsc.js`',
+                                                                         done='the test fails when the order total is negative')))
+        run('checklist-gen.py', plan); rc, out = run('plan-audit.py', plan)
+        check('plan-audit: a contract task may be listed in the owning track\'s tick list; wildcard Owns, URL paths, hosts and ratios raise no W1; a business "order" raises no W2',
+              rc == 0 and 'RESULT: PASS' in out and 'W1 ' not in out and 'W2 ' not in out, out)
         hyg = (backend_track(ticks='## Tick list\n' + TICKS + '- [x] B1.2r1 · done\n- [ ] H1.1 · pending\n- [ ] B1.1ar1 · pending\n') + "\n## Phase P1 hygiene and follow-ups\n\n"
                + task('H1.1', 'Hygiene: split big files', '—', 'B1.1') + task('B1.1ar1', 'Follow-up of a split task', 'R-ZZZ-01', 'B1.1') + task('B1.2r1', 'Review follow-up', '—', 'B1.2'))
         (plan / '05-backend-track.md').write_text(hyg); rc, out = run('checklist-gen.py', plan)
@@ -332,10 +339,14 @@ def main():
         check('trace-audit: undefined reference, duplicate definition and missing milestone all fail',
               rc == 1 and 'R-AUTH-09' in section(out, 'never defined') and 'R-AUTH-01' in section(out, 'defined twice')
               and 'R-UI-01' in section(out, 'without a (M<k>) tag'), out)
-        (root / 'spec_log.md').write_text(SPEC + "## 16. Changelog\n- R-PAY-02 added in 1.1 (cap warning)\n### 1.0\n- R-AUTH-01 first version\n\n## 17. Notes\nNothing.\n\nCHANGELOG\n- R-AUTH-02 reworded\n")
+        (root / 'spec_log.md').write_text(SPEC + "## 16. Changelog\n- R-PAY-02 added in 1.1 (cap warning)\n### 1.0\n- R-AUTH-01 first version\n\n## 17. Notes\nNothing.\n\nCHANGELOG\n\n- R-AUTH-02 reworded\n- R-AUTH-01 clarified\n\n**Change log:**\n- R-PAY-02 again\n")
         rc, out = run('trace-audit.py', root / 'spec_log.md', plan, src, '--milestone', 'M1')
-        check('trace-audit: changelog lines that start with an id (under a changelog heading or a bare CHANGELOG label) are not definitions',
+        check('trace-audit: changelog lines that start with an id (under a changelog heading, or under a bare label with or without a blank line) are not definitions',
               rc == 0 and not section(out, 'defined twice').strip() and not section(out, 'without a (M<k>) tag').strip(), out)
+        (root / 'spec_rel.md').write_text(SPEC.replace('## 7. Flows', '## 6. Releases and changelog policy\n- **R-REL-01** (M1) — Every release has a changelog entry. Accept: the file has one.\n## 7. Flows'))
+        rc, out = run('trace-audit.py', root / 'spec_rel.md', plan, src, '--milestone', 'M1')
+        check('trace-audit: a requirement defined under a heading that merely mentions "changelog" is still a definition',
+              '4 in scope (≤ M1)' in out and 'R-REL-01' in section(out, 'requirements without a task'), out)
         nested = root / 'build' / 'worktrees' / 'tests'; nested.mkdir(parents=True)
         for f in ['auth.test.ts', 'test_pay.py']:
             shutil.copy(src / f, nested / f)

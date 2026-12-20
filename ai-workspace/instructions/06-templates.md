@@ -314,7 +314,9 @@ Written to `ai-workspace/HANDOVER_PR.md`. The final PR (`feature/<run>` → the 
 ```
 ## <Run name> — complete
 <one paragraph: scope, phases, review + gate process, mock-only statement>
-### Merge order           ← the open phase PRs in order, then this PR
+### Merge order           ← the open phase PRs in order, then this PR. For each: retarget it
+                            first if its base is not feature/<run> (`gh pr edit <pr> --base
+                            feature/<run>`), then merge with a merge commit — never squash
 ### What was built        ← bullets per phase/area
 ### Final gate            ← table: check, stack E2E, integration, contract, expensive tests,
                             mock E2E, trace-audit, perf-compare, static analysis, <spec's
@@ -362,8 +364,8 @@ Verify before acting: `export PATH="<exact line>"`; `git fetch && git status && 
 (branch and head match §2?); the open phase PRs and their bases (retarget per 01 "Branching");
 `plan-audit.py ai-workspace/plan` (PASS); `checklist-audit.py ai-workspace/plan docs/PROGRESS.md`;
 ai-workspace/in-flight.md; after a crash, 08 §3 before spawning anything.
-Say in one line what you read and what you skipped. (After a context compaction this same flow
-applies at a phase boundary; mid-phase, the short list in 12 §4.)
+Say in one line what you read and what you skipped. (After a context compaction, 12 §4 gives the
+lists: the full one at a phase boundary, the short one mid-phase.)
 Then: at L1 ask me the §3 decisions (batched, 06 T10) and wait; at L2/L3 take the recommended
 option for every §3 item not on the always-stop list (12 §1), write an `owner-delegated (L<n>)`
 line for each, and continue. Resume <phase/step> per 03; hard rules: mock mode only, never
@@ -585,9 +587,9 @@ deviations with reasons · boxes left open and why
 - [ ] Short retro: PROCESS lines written · metrics row added (cost measured from transcripts)
 - [ ] ai-workspace/retro.md: this phase's entries written, or "Gate P<n>: nothing new, because …"
 - [ ] PROGRESS gate line · 00-README status · START_PROMPT State · tag phase/P<n> pushed
-- [ ] Phase close (03): phase PR opened with the right base · next phase branch from the tagged tip · earlier PRs retargeted · status page refreshed and committed · agents stopped, no process left · "good moment to compact" sent
+- [ ] Phase close (03), in this order: phase PR opened with the right base · next phase branch from the tagged tip · earlier PRs retargeted · status page refreshed and committed · agents stopped, no process left · "good moment to compact" sent
 <first gate> - [ ] budget re-sized from measured load (08 §1) <first gate shipping the README's start modes> - [ ] light fresh-clone bring-up
-<last gate only> - [ ] spec's final self-check run on the tip BEFORE the gate started · every earlier gate re-run · <the spec's last-milestone extras, e.g. load test, backup/restore> · fresh-clone bring-up · README read against the guards · dependencies re-checked on this tip · final retro written · hand-over file (T15) committed
+<last gate only> - [ ] spec's final self-check run on the tip BEFORE the gate started · every earlier gate re-run · <the spec's last-milestone extras, e.g. load test, backup/restore> · fresh-clone bring-up · README read against the guards · dependencies re-checked on this tip · after the last phase PR is opened: final retro, final status page and the hand-over file (T15) committed to the last phase branch (docs only, tag stays)
 ```
 
 ## T25 — Phase-review checklist (ai-workspace/plan/checklists/phase-review-checklist.md; 04 "The review")
@@ -595,7 +597,7 @@ deviations with reasons · boxes left open and why
 ```markdown
 # Phase review checklist — P<n> <track> — reviewer <model>
 - [ ] Fresh context: I did not write this code; inputs = spec, plan, track checklist, phase diff, previous review
-- [ ] Scope: `git diff phase/P<n-1>..HEAD -- <owned folders>`; only this track
+- [ ] Scope: `git diff <previous tag>..HEAD -- <owned folders>` (04 "The review", Scope); only this track
 - [ ] Re-derived from the spec what should exist BEFORE reading the code (list kept in the report)
 - [ ] Every Do / Tests / Done when of every task in scope verified in the diff
 - [ ] Check and the track suites re-run in my own instance; counts in the report
