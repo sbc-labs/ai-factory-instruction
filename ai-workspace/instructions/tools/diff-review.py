@@ -28,7 +28,7 @@ Optional `ai-workspace/plan/tools.json` keys (02 Step 0) extend the defaults for
   "banned" (list of regexes), "host_hints" (regex), "source_ext" (regex on file names),
   "test_file" (regex), "secret_patterns" (list of regexes), "secret_allow" (list of regexes).
 Pre-push hook (02 Step 5), robust to a branch without an upstream (first push):
-  base=$(git rev-parse -q --verify '@{u}' || git merge-base HEAD <integration branch>) &&
+  base=$(git rev-parse -q --verify '@{u}' || git merge-base HEAD <feature branch>) &&
   python3 -I ai-workspace/instructions/tools/diff-review.py --range "$base...HEAD" --owned '.*' || exit 1
 A git failure (unknown range, no such branch) exits 2 with git's message, never a traceback.
 `--range` runs `git diff --no-color --no-ext-diff -M --src-prefix=a/ --dst-prefix=b/` so a user's

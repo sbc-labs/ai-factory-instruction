@@ -11,6 +11,8 @@ A product keeps changing after the first plan. Without a defined path, mid-build
 3. **Decision:** the owner approves, defers or rejects (one multiple-choice question, recommendation first). At autonomy L2/L3 (12 §1) the architect decides CRs that add, remove or change no requirement or `Accept:` criterion and affect neither cost nor data retention (wording, a limit within the spec's stated range, a missing default), recording them as owner-delegated; every other CR goes to the owner (and stops the run per 12 §1).
 4. **Apply** (only after approval, in this order): spec new version with a changelog line citing the CR; requirement ids updated; contract and mock in one contract change; designs re-approved if screens change; plan tasks reopened or added with `Covers:` the affected R-ids; checklists regenerated; `plan-audit.py` and `trace-audit.py` pass. The CR file gets a final "Applied in spec v<x>, tasks <ids>" line.
 5. **Timing:** an approved CR lands in the next batch, not in the middle of a running agent's task; a safety or money S1 may interrupt. A CR never silently weakens a gate.
+6. **Post-gate changes** (late owner scope is normal near hand-over): build the requests as tasks on the same phase branch; have a fresh agent review the new tests; **stop any gate that is already running and gate once, after the last requested change is merged**; tag the new tip `phase/P<n>-r<k>` (the earlier tag stays — tags never move); update the phase PR and the hand-over text. Before that gate starts, run the static-analysis scan on the tip (04 "The gate").
+7. **A spec clarification that changes no requirement and no public contract** (error codes, schemas, metric and event names) — for example a security finding that changes a mechanism — is ruled owner-delegated at L2/L3 with a changelog entry and a decisions line, fixed inside the phase before a later phase can amplify it, and called out in the phase PR.
 
 ## 2. Releases and deployment (when the spec has a deploy target)
 
@@ -22,7 +24,7 @@ The plan adds a **release phase template** for any product that runs anywhere bu
 - **Release checklist** (per release): the gate for the release passed; trace-audit and perf-compare clean; security review done for the release scope; changelog written; migration rehearsed; rollback tested on staging (previous image tag + restore point); staging smoke run (the owner runs any paid smoke); monitoring and alerts in place for the new paths; the owner approves the release.
 - **Rollout and watch:** deploy to staging, smoke, then production; watch error rates and key metrics for an agreed period; feature flags for risky features so they can be turned off without a redeploy.
 - **Rollback:** a documented, tested command path (previous version + database restore point if a migration cannot be reversed) that the owner can run.
-- **Hotfixes:** branch from the release tag; a CR-lite (problem, fix, risk); review by a fresh reviewer; the regression subset for the affected area; release as a patch version; merge back into the integration branch.
+- **Hotfixes:** branch from the release tag; a CR-lite (problem, fix, risk); review by a fresh reviewer; the regression subset for the affected area; release as a patch version; merge back into the current feature branch (or the default branch after hand-over).
 - **Operations hand-over:** a runbook (how to start, stop, back up, restore, rotate keys, read logs, common alerts and what to do).
 
 ## 3. Factory metrics (so the owner can tune cost and quality)
@@ -33,7 +35,9 @@ Recorded per phase in `ai-workspace/metrics.md` (one row per closed phase; templ
 | --- | --- |
 | wall-clock duration, from phase start to tag | progress log |
 | agents run, per role and model | in-flight register history |
-| tokens or cost per agent, when the harness reports usage | agent completion notices |
+| cost by role (architect, reviews/security/QA/gates, implementers) and by model | **the session transcripts**: every model call's usage, de-duplicated by request id, priced at list prices — the architect's own session included. Never the totals agents report at the end of a run: they leave out the cached context each call re-reads and understate the real cost many times over. The project keeps a small script for this in `ai-workspace/status-page/` |
+| the architect's share of spend and its context growth per phase | the same measurement; when its per-turn cost climbs, a compaction at the phase boundary is due (12 §4) |
+| static-analysis result per gate (quality gate, new-code and overall coverage, issues fixed) | the server's API (10 §10) |
 | review findings per track, by severity (S1/S2/S3), and fixed-by-reviewer vs handed back | review reports |
 | QA bugs by severity; security findings by severity | QA / security reports |
 | gate-fix commits (integration problems the mock hid) | gate-fixer report |
@@ -44,10 +48,20 @@ Use them: many S1/S2 findings for one implementer model → stronger model or sm
 
 ## 4. Retros
 
-- **After every gate — a short retro** (the architect, ~10 minutes): what slowed us down, what broke, what a rule would have prevented. Write 2–5 `PROCESS ·` lines in the decisions log. Apply project-level fixes to the plan immediately. If the owner states a new standing rule, add it to these instructions immediately (README "Keeping this folder universal").
-- **After every project or run — the full retro:** compare the decisions log's `PROCESS`, `ENV`, `GATE` and `REVIEW` lines, the metrics and the crash history with these instructions, and update them in a reviewed PR (a fresh reviewer cold-reads the folder before merge).
+The retro is a continuous record, not an event at the end. It lives in **`ai-workspace/retro.md`**, created in planning Step 0 (02) with the header and entry format of 06 T27, and holds only learnings that generalise — what should change in these instructions or their tools so the next project starts better. It is not a diary and not the project's decisions (those stay in the decisions log).
+
+- **The architect writes an entry:**
+  - at every gate (04 "The gate", step 7) — the gate is not closed without the phase's entries or a "nothing new, because …" line;
+  - the same day the owner gives a new standing rule;
+  - after anything surprising: a crash, a wrong assumption, a tool bug, a near miss with real resources, a ruling that turned out wrong, an estimate that was far off.
+- **Each entry is generic and ready to apply:** what happened, the learning, and the proposed change as a file and section of these instructions with the text to add. Project names, product details and project ids stay in the "what happened" line only, so the proposal can be lifted as it is.
+- **During a project, `ai-workspace/instructions/` is never edited.** A new owner rule or a learning is recorded in `retro.md` and applied to *this* project through its spec, plan, `ai-workspace/BUILD_RULES.md` and `START_PROMPT.md`. The owner curates the canonical instructions afterwards; edits made inside a project diverge from the canonical copy and are lost.
+- **After every gate — a short retro** (the architect, ~10 minutes): what slowed us down, what broke, what a rule would have prevented. Write 2–5 `PROCESS ·` lines in the decisions log, and the entries above. Apply project-level fixes to the plan immediately.
+- **At hand-over — the final retro:** the outcome in numbers (duration against estimate, cost by role, gates and attempts, tests, defects found by fresh reviewers); what worked and should be kept; what was missed; and an index of every open proposal by target instruction file, so the instructions can be updated file by file. The open proposals are listed in the hand-over (06 T15), and `retro.md` is the first thing to copy out before `ai-workspace/` is removed.
+- **In the canonical repository:** the owner goes through the collected retro files, decides entry by entry what to include, and the change is made in a reviewed PR (a fresh model cold-reads the folder before merge), with the version bumped (README "Keeping this folder universal").
 
 CHANGELOG
 - 2026-10-18 created from the Phase 1 retro discussion: change-request process with impact analysis, release/deployment template (environments, expand-contract migrations, rehearsal, rollback, hotfixes, runbook), factory metrics, per-gate and per-project retros.
 - 2026-10-18 CR decisions per autonomy level.
 - 2026-10-18 review: CR delegation wording matches 12 §1; metrics row template; reference fixed.
+- 2026-12-19 v2.0 (retro 1): post-gate changes gate once and tag `phase/P<n>-r<k>`; owner-delegated spec clarifications that change no requirement and no public contract; cost measured from transcripts with the architect counted; static-analysis metrics; §4 rewritten around `ai-workspace/retro.md` — written at every gate, on every owner rule and after surprises; instructions never edited during a project; final retro and open-proposal index at hand-over.

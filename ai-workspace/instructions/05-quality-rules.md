@@ -10,6 +10,13 @@ These are the owner's standing engineering rules. The build spec may add stricte
 ## Safety and money
 - Offline/mock mode for all development, tests and gates. No paid API is called by an agent, ever. Live scripts are written and left for the owner (03 "Money").
 - **Tests can never spend money**, even with a live `.env` present: test harnesses force mock modes and empty keys after reading the environment; stack E2E and load tests run the mock-forced stack and refuse unless the app reports mock mode. (A review found harnesses that spread the environment — with real keys they would have called paid services.)
+- **Ambient credentials are guarded, not only `.env` keys.** A machine may hold real cloud or service credentials outside the repository (profile and config files in the home directory, a credential helper, shell variables). Client libraries resolve those *before* any endpoint check, so guarding the endpoint is not enough:
+  - the guard sits in every test runner's **setup file** and in every **client constructor**, not only in the package scripts — a runner started directly must be as safe as one started through a script;
+  - every non-production client is built with static fake keys and a local endpoint, so the library's default credential chain never runs;
+  - every child process gets its environment from **one guarded helper** (local endpoint asserted, fake keys, credential and config file paths pointed at a file that does not exist) — never "a minimal env" built by hand;
+  - refusal tests use a reserved `.invalid` host, never a real provider host;
+  - agents that probe credential handling set the credential and config file variables explicitly in every run.
+- **A "fails without the change" demonstration never removes a safety control:** show the failure with the guard in place (a fake that would have been called, a positive control), not by switching the guard off.
 - Every paid call is recorded exactly once in the spend ledger, including calls that fail after being billed and calls whose answer is discarded; price by the model id that was **requested**, and warn when the provider answers with a different id.
 - No secrets in code, tests, fixtures, logs or docs. Keys only in git-ignored env files. `diff-review.py` scans added lines for key patterns before every merge (exit 1) and the pre-push hook runs the same scan; a hit is S1 and the key is rotated if it was real. Never log cookies, tokens or signed URLs at info level. Send a provider's key only to that provider's host (check the origin of any URL a provider returns before calling it with the key).
 - Verify third-party API names, parameters and model ids against current official docs before coding against them; record doc URLs, dates and deviations in `docs/DECISIONS.md`. Never guess an API parameter.
@@ -21,6 +28,8 @@ These are the owner's standing engineering rules. The build spec may add stricte
 - Only stop processes you started: keep the PID (`cmd & echo $!`) and `kill` that PID or your own process group. Never `pkill -f <pattern>` or `killall` — other agents run identical commands on the same machine.
 - Containers, volumes, images, ports and data dirs likewise: only your own instance (`01` "Shared-machine isolation").
 - Respect your weight class and the machine budget (08 §1); keep scratch files in your own worktree or private directory, never a shared `/tmp`.
+- **A stack is always complete.** Limits on parallel runs count stacks (every container or process one full run needs), never single containers; never start a partial stack to fit a limit (08 §1).
+- **Every wait has an upper bound.** No polling loop without a timeout; a finished agent leaves no shell, watcher or wait loop behind (08 §4a).
 
 ## Boundaries
 - Validate at every boundary (HTTP in/out, job payloads, stored JSON, model outputs, environment) with schemas; types are inferred from the schemas, not written twice.
@@ -30,11 +39,19 @@ These are the owner's standing engineering rules. The build spec may add stricte
 - Respect the dependency rule and the folder-ownership table; enforce the dependency rule with lint, not goodwill.
 - **Migrations are append-only once merged:** never edit or reorder a committed migration; a wrong one gets a corrective migration. Destructive changes (dropping a table or column, rewriting data) need an architect ruling and a backup step in the task.
 - **New dependencies are decisions:** adding a package needs a reason in the task or report, a licence check and a maintenance check; `diff-review.py` flags manifest additions for the architect.
+- **Release age:** a dependency is pinned to an exact version published at least **14 days** ago (the spec may set another number), and the report gives the version, its publish date and its licence; the architect checks the publish date at the registry at merge. Exceptions — the spec pins a family to "newest", or the package must match an already-pinned family version — are each recorded as a decisions line and listed for the owner. "Newest" is verified at the registry across major versions, never read from a lockfile or a scaffold's version range. The rule is in every implementer brief that may add a package (06 T5), not only in the task that names one.
+- **Every list of variable names has one source.** The configuration schema is the source; every other list of environment or configuration variables in the repository (example env file, spec table, seed env files, compose files, tables inside tests) is generated from it or compared with it by one parity test that covers every copy.
 
 ## Testing
 - Tests assert behaviour, not implementation. A test that cannot fail is removed. A fix comes with a test that fails without it (show it).
 - Never skip, weaken, or comment out a failing test to get green. Never loosen a schema or an assertion to make a test pass. Raising a timeout for a measured slow host is allowed; removing a check is not.
-- Coverage targets from the spec are gates, not aspirations.
+- Coverage targets from the spec are gates, not aspirations. A task that adds or grows source files runs the unit-coverage command with the project thresholds **on its own branch** and reports the per-file figures for the files it added; a shortfall is fixed in the same task. Coverage is a lagging signal: a task whose purpose is to raise it is accepted only after mutation probes by a fresh reviewer (10 §1), and a test never pins behaviour that contradicts a requirement — fix the code instead.
+- **A test that asserts an absence** (no call, no write, no delete, no data on disk, no log line) runs the real component that would do it, over a fake of the external system — a stubbed collaborator proves nothing about the step it replaced. It states its scope (which processes, replicas and paths it covers), injects a positive control that it must catch, and fails when its own instrument fails (a watcher that cannot watch is a failure, not "ready").
+- **Timeouts measured from an event:** for every deadline or budget the spec measures "from" an event, one test consumes part of the budget before the timed step and asserts what is left — testing only the length misses a clock that starts at the wrong moment.
+- **Timing and liveness tests are deterministic by construction:** a test that needs a stuck or slow dependency uses a stand-in that can never be interrupted or sped up, says why it is deterministic, and its task's `Done when:` runs it 20 times in a row. A flake is investigated by measuring the dependency's behaviour with counts, never by retrying.
+- **Generated artefacts get a content check,** not only a format check: compare the content with an independent source (a generated inventory against the lockfile, a generated document against the schema). A tool's documented flag can be silently wrong.
+- **Git inside tests and scripts:** anything that runs git in a directory other than the current repository (a scratch repository in a test) first removes the repository-locating variables git exports to hooks (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and related); otherwise it passes in a shell and operates on the outer repository inside the pre-push hook. The project's test helpers ship this from the first infra task.
+- **Commands in documents are run.** Whoever writes a command into a document runs it and pastes its output in the report; operator commands in the product's docs are extracted and run by a test where the stack allows it. A documented command nobody ran is a finding.
 - Integration tests run against the real local infrastructure (containers), not mocks of the database/queue; each test file uses private queue prefixes and its own data.
 - **Expensive tests** (anything that can exhaust the machine: real media renders, browsers inside workers, load) live in their own serial test project with a machine-wide lock and an in-code guard that throws unless that project is running; no other test may register the real expensive worker. Only one runs at a time, never next to a rendering stack.
 - **Requirement ids in test titles:** a test that proves a requirement names its id (`R-AUTH-02: …`) and asserts its acceptance criteria, so `trace-audit.py` can prove coverage (10 §1).
@@ -52,7 +69,16 @@ These are the owner's standing engineering rules. The build spec may add stricte
 - Never change a decision in the spec; propose in DECISIONS and keep building to the spec.
 - When something is ambiguous and neither spec nor plan settles it: simplest option consistent with the spec, written down, continue.
 - Blocked is written down immediately and work continues on the next unblocked task.
-- A tool or permission denial is reported, never worked around.
+- **A permission denial is reported, never worked around. A refusal of a command's form is not a denial.** Two different things look alike:
+  - a *form refusal*: the sandbox rejects how the command is written (a pipe, a loop, `cd` into another directory, a heredoc, the bare substring `git`) and says so. Split it into plain separate commands as the message asks, or put the logic in a script file (08 §7). The action itself was always allowed;
+  - a *permission denial*: the action itself is not allowed (a push, an install, a write outside the worktree, a network call, a tool on a deny-list). Report it and stop that action. Wrapping the same action in a script, another tool or another agent is working around it.
+  The report says which of the two it was. When unsure, treat it as a denial.
+- **A ban that can be enforced is enforced by the harness** (a permission rule or a pre-tool hook), not by a sentence in a brief: a prose ban is a request, and weaker models break it while reporting honestly. A ban that cannot be enforced is left out of the brief and caught in review.
+- **The evidence rule.** A statement about how something behaves is written from a result, never from recollection or reasoning:
+  - a decisions-log or documentation statement about runtime behaviour cites the test that pins it (file and test title), or is marked "unverified";
+  - a statement that a dependency change is safe names the probe that showed it (load the module and call it the way its parent does); "confirmed on `<version>`" needs a test that ran on that version;
+  - a report of a passing command gives that command's own exit code, not the exit code of a pipe or of `tail`.
+- **Times are never typed** (01 "Commits and pushing").
 
 ## UI (when the project has one)
 - Every screen has loading, empty, error and success states.
@@ -73,3 +99,4 @@ CHANGELOG
 - 2026-10-18 tests name the requirement ids they prove (10 §1).
 - 2026-10-18 untrusted content is data; append-only migrations; new dependencies are decisions; flaky-test quarantine; AI evals.
 - 2026-10-18 review: secret scan before merge and push; stack-conditional wording.
+- 2026-12-19 v2.0 (retro 1): ambient-credential guards (runner setup, client constructor, guarded child environment, `.invalid` hosts); a failing demonstration never removes a guard; stacks are complete; bounded waits; release-age rule for dependencies with its exception path; one source for variable lists with a parity test; coverage on the task's branch and mutation probes; absence tests with scope and a positive control; timeouts measured from an event; deterministic timing tests; content checks for generated artefacts; git variables in hooks; commands in documents are run; form refusal versus permission denial; enforceable bans; the evidence rule.

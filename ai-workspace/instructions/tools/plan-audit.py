@@ -17,6 +17,17 @@ Checks (exit code 1 on any failure):
     Phase and milestone ids (P1, M3) inside `Depends on:` are context ("`P1` slice"), not tasks.
  5. Track letters never collide with reserved ids: M (spec milestones), P (phases),
     R (requirements).
+ 6. Roll-up tick list: every task block in a `NN-*-track.md` file has exactly one roll-up line
+    `- [ ] <ID> …` at the start of a line in that file (under `## Tick list`, 02 Step 5), and
+    every roll-up line names a task block of the file. A review hand-back is a task like any
+    other: it adds the block AND its line. A `03-*.md` file is checked only when it has
+    roll-up lines.
+Warnings (printed for a human to read; they never change the exit code):
+ W1. A backticked file path in `Do:` / `Tests:` / `Done when:` that no task's `Owns:` covers
+     (the task would use a file nobody creates, or two plan files disagree on a path). Paths
+     under docs/, ai-workspace/ and product-documents/ are not checked.
+ W2. A "fails if/when … placed|moved|reordered|order" clause in `Tests:` / `Done when:`: name
+     the exact mutation and check that it changes an observable result (07 §1).
 Project-specific file names are discovered, not hard-coded: a track file is any
 `NN-*-track.md` or `03-*.md`; its checklist is `checklists/<track>-checklist.md`
 where <track> is taken from the file name (`04-infra-track.md` -> `infra`).
@@ -169,6 +180,48 @@ def main(plan_dir):
     if hits:
         ok = False; print(f'  {hits}')
     else:
+        print('  none')
+    # 6. roll-up tick list 1:1 with the task blocks of the same file
+    print('== roll-up tick list ==')
+    tick_ok = True
+    for f in track_files:
+        text = f.read_text()
+        t_ids = [t for t, _, _ in tasks_in(text)]
+        ticks = [tid for line in text.splitlines() if re.match(r'^- \[[ xX]\] ' + ID, line)
+                 for tid in re.findall(r'\[[ xX]\] (' + ID + r')(?![\w.])', line)]
+        if not ticks and not re.match(r'\d\d-.+-track\.md', f.name):
+            continue                                # a contract-package file without a roll-up list
+        no_line = sorted(set(t_ids) - set(ticks))
+        no_block = sorted(set(ticks) - set(t_ids))
+        twice = sorted({t for t in ticks if ticks.count(t) > 1})
+        if no_line or no_block or twice:
+            ok = tick_ok = False
+            print(f'  {f.name}: task blocks without a roll-up line={no_line} roll-up lines without a task block={no_block} listed twice={twice}')
+    if tick_ok:
+        print('  1:1 with the task blocks')
+    # warnings: never change the result
+    print('== warnings (read them; they do not change the result) ==')
+    owned = []
+    for f in track_files:
+        for tid, _, body in tasks_in(f.read_text()):
+            owned += [o.strip('`').rstrip('/*') for o in re.split(r'[\s,;]+', field_text(body, 'Owns:')) if '/' in o or '.' in o]
+    warned = False
+    for f in track_files:
+        for tid, _, body in tasks_in(f.read_text()):
+            used = set()
+            for label in ('Do:', 'Tests:', 'Done when:'):
+                for tok in re.findall(r'`([^`\s]+)`', field_text(body, label)):
+                    if ('/' in tok and re.search(r'\.[A-Za-z0-9]{1,5}$', tok) and not re.search(r'[<>*$:]|^https?', tok)
+                            and not re.match(r'(\./)?(docs|ai-workspace|product-documents)/', tok)):
+                        used.add(tok[2:] if tok.startswith('./') else tok)
+            orphans = sorted(u for u in used if not any(u == o or u.startswith(o + '/') for o in owned if o))
+            if orphans:
+                warned = True; print(f'  W1 {f.name} {tid}: path(s) no task owns: {orphans}')
+            for label in ('Tests:', 'Done when:'):
+                for l in field_text(body, label, lines=True):
+                    if re.search(r'\bfails? (?:if|when)\b.*\b(?:placed|moved|reordered|order)\b', l, re.I):
+                        warned = True; print(f'  W2 {f.name} {tid}: name the mutation and its observable effect: {l.strip()[:80]}')
+    if not warned:
         print('  none')
     print('\nRESULT:', 'PASS' if ok else 'FAIL')
     return 0 if ok else 1

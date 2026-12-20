@@ -14,9 +14,11 @@ import pathlib, subprocess, sys, tempfile, shutil
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 FAILS = []
+FIXTURE = None      # every tool runs with the fixture project as its working directory, so a
+                    # tools.json of the project the selftest is started from is never picked up
 
 def run(tool, *args, cwd=None):
-    r = subprocess.run([sys.executable, '-I', str(TOOLS / tool), *map(str, args)], capture_output=True, text=True, cwd=cwd)
+    r = subprocess.run([sys.executable, '-I', str(TOOLS / tool), *map(str, args)], capture_output=True, text=True, cwd=cwd or FIXTURE)
     return r.returncode, r.stdout + r.stderr
 
 def section(out, title):
@@ -147,8 +149,10 @@ PERF = (PERF_HEAD + "2026-10-01,P3,api.p95,84,ms,200,lower,\n2026-10-01,P3,mem,2
 def main():
     if any(a in ('-h', '--help') for a in sys.argv[1:]):
         print(__doc__); return 0
+    global FIXTURE
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp); plan = root / 'ai-workspace' / 'plan'; plan.mkdir(parents=True)
+        FIXTURE = root
         docs = root / 'docs'; docs.mkdir(); src = root / 'src'; src.mkdir()
         (root / 'spec.md').write_text(SPEC)
         (plan / '05-backend-track.md').write_text(backend_track())
@@ -198,7 +202,17 @@ def main():
         rc, out = run('plan-audit.py', plan)
         check('plan-audit: a "No —" decision note outside a Do: block is not flagged', rc == 0, out)
         (plan / '01-architecture.md').unlink()
-        hyg = (backend_track(ticks='## Tick list\n' + TICKS + '- [x] B1.2r1 · done\n') + "\n## Phase P1 hygiene and follow-ups\n\n"
+        hyg = (backend_track(ticks='') + "## Phase P1 hygiene and follow-ups\n\n" + task('B1.2r1', 'Review follow-up', '—', 'B1.2') + '## Tick list\n' + TICKS)
+        (plan / '05-backend-track.md').write_text(hyg); run('checklist-gen.py', plan); rc, out = run('plan-audit.py', plan)
+        check('plan-audit FAIL: a hand-back task block without a roll-up tick line', rc == 1 and "task blocks without a roll-up line=['B1.2r1']" in out, out)
+        (plan / '05-backend-track.md').write_text(backend_track(ticks='## Tick list\n' + TICKS + '- [ ] B7.7 · pending\n')); run('checklist-gen.py', plan); rc, out = run('plan-audit.py', plan)
+        check('plan-audit FAIL: a roll-up tick line without a task block', rc == 1 and "roll-up lines without a task block=['B7.7']" in out, out)
+        (plan / '05-backend-track.md').write_text(backend_track(b12=task('B1.2', 'Tooling', '—', 'B1.1', owns='scripts/', do='write `scripts/seed.py` and call `apps/worker/src/boot.ts`; log to `docs/PROGRESS.md`',
+                                                                        done='the test fails if the new step is placed before step 4')))
+        run('checklist-gen.py', plan); rc, out = run('plan-audit.py', plan)
+        check('plan-audit warns (without failing) on a path no task owns and on an unobservable "fails if … placed" clause',
+              rc == 0 and "W1 05-backend-track.md B1.2: path(s) no task owns: ['apps/worker/src/boot.ts']" in out and 'W2 05-backend-track.md B1.2' in out, out)
+        hyg = (backend_track(ticks='## Tick list\n' + TICKS + '- [x] B1.2r1 · done\n- [ ] H1.1 · pending\n- [ ] B1.1ar1 · pending\n') + "\n## Phase P1 hygiene and follow-ups\n\n"
                + task('H1.1', 'Hygiene: split big files', '—', 'B1.1') + task('B1.1ar1', 'Follow-up of a split task', 'R-ZZZ-01', 'B1.1') + task('B1.2r1', 'Review follow-up', '—', 'B1.2'))
         (plan / '05-backend-track.md').write_text(hyg); rc, out = run('checklist-gen.py', plan)
         check('checklist-gen writes boxes for hygiene (H1.1), split-follow-up (B1.1ar1) and follow-up (B1.2r1) ids', rc == 0 and '8 tasks, 24 boxes' in out, out)
@@ -318,6 +332,19 @@ def main():
         check('trace-audit: undefined reference, duplicate definition and missing milestone all fail',
               rc == 1 and 'R-AUTH-09' in section(out, 'never defined') and 'R-AUTH-01' in section(out, 'defined twice')
               and 'R-UI-01' in section(out, 'without a (M<k>) tag'), out)
+        (root / 'spec_log.md').write_text(SPEC + "## 16. Changelog\n- R-PAY-02 added in 1.1 (cap warning)\n### 1.0\n- R-AUTH-01 first version\n\n## 17. Notes\nNothing.\n\nCHANGELOG\n- R-AUTH-02 reworded\n")
+        rc, out = run('trace-audit.py', root / 'spec_log.md', plan, src, '--milestone', 'M1')
+        check('trace-audit: changelog lines that start with an id (under a changelog heading or a bare CHANGELOG label) are not definitions',
+              rc == 0 and not section(out, 'defined twice').strip() and not section(out, 'without a (M<k>) tag').strip(), out)
+        nested = root / 'build' / 'worktrees' / 'tests'; nested.mkdir(parents=True)
+        for f in ['auth.test.ts', 'test_pay.py']:
+            shutil.copy(src / f, nested / f)
+        (nested / 'node_modules').mkdir(); (nested / 'node_modules' / 'x.test.ts').write_text("it('R-PAY-01: vendored', () => {})\n")
+        rc, out = run('trace-audit.py', root / 'spec.md', plan, nested, '--milestone', 'M1')
+        check('trace-audit: a skip_dirs name above the test root (build/) hides nothing; the same name below the root is still skipped',
+              rc == 0 and 'proven by a test: 3/3' in out, out)
+        rc, out = run('trace-audit.py', root / 'spec.md', plan, nested)
+        check('trace-audit: a test inside a skipped directory below the root is not proof', rc == 1 and 'R-PAY-01' in section(out, 'without a (non-skipped) test'), out)
 
         # ---- perf-compare
         (docs / 'perf.csv').write_text(PERF)
