@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical pre-merge review of an agent's branch — run by the integrator before every merge.
+"""Mechanical pre-merge review of an agent's branch — run by the architect before every merge.
 
 Usage:
   python3 -I ai-workspace/instructions/tools/diff-review.py --range <base>...<branch> \\
@@ -7,7 +7,7 @@ Usage:
   python3 -I ai-workspace/instructions/tools/diff-review.py --diff <file.diff> \\
           --tree <checkout with the branch's files> --owned '<regex>'
 
-Reports (exit 1 only for a possible secret; otherwise it never blocks — the integrator decides):
+Reports (exit 1 only for a possible secret; otherwise it never blocks — the architect decides):
   1. files changed, added, deleted or renamed OUTSIDE the owned paths (cross-track edits need a
      reason or a ruling) — paths come from the `diff --git` headers, so deletions and renames count;
   2. added lines with banned patterns: `any` types, lint/type suppressions (TS, Python, Go, Rust,
@@ -28,7 +28,7 @@ Optional `ai-workspace/plan/tools.json` keys (02 Step 0) extend the defaults for
   "banned" (list of regexes), "host_hints" (regex), "source_ext" (regex on file names),
   "test_file" (regex), "secret_patterns" (list of regexes), "secret_allow" (list of regexes).
 Pre-push hook (02 Step 5), robust to a branch without an upstream (first push):
-  base=$(git rev-parse -q --verify '@{u}' || git merge-base HEAD <integration branch>) &&
+  base=$(git rev-parse -q --verify '@{u}' || git merge-base HEAD <feature branch>) &&
   python3 -I ai-workspace/instructions/tools/diff-review.py --range "$base...HEAD" --owned '.*' || exit 1
 A git failure (unknown range, no such branch) exits 2 with git's message, never a traceback.
 `--range` runs `git diff --no-color --no-ext-diff -M --src-prefix=a/ --dst-prefix=b/` so a user's

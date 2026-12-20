@@ -10,7 +10,12 @@ Conventions it checks (10-quality-system.md §1):
   * Spec: a requirement is DEFINED by exactly one line that starts with its id and carries its
     milestone:  `- **R-AUTH-03** (M1) — Ten failed logins lock the account. Accept: …`
     (list bullet or table row, bold optional). Any other mention of the id — in the changelog,
-    a cross-reference, a milestone table — is a reference, not a definition.
+    a cross-reference, a milestone table — is a reference, not a definition. Lines inside a
+    changelog (a heading whose title contains "changelog", "change log" or "revision history",
+    up to the next heading of the same or a higher level; or the list directly under a bare
+    `CHANGELOG` label line) never count as definitions, even when one starts with an id.
+    Verification items ("verify", "probe", "record" lines) are written as requirements in their
+    own area (`R-VER-<nn>`), so they are traced like any other requirement.
   * Plan: every task in the track files (`NN-*-track.md`, `03-*.md`, the same set plan-audit.py
     reads) has a `Covers:` line listing the R-ids it implements, or `Covers: —` for work that
     implements no user-visible requirement (tooling, refactors).
@@ -24,7 +29,9 @@ Conventions it checks (10-quality-system.md §1):
     around it (lines indented deeper than the block's opening line, until the indentation returns).
     Ids in the decorator run count for the test below it (`@DisplayName("R-…")` above `@Test`).
   * Optional `ai-workspace/plan/tools.json` keys: "test_file" (regex on file names),
-    "skip_dirs" (list), "test_call" (regex for a test-call line), "skip_markers" (regex),
+    "skip_dirs" (list of directory names, matched against the path RELATIVE to each test root —
+    a name that also occurs above the root, such as a worktree folder, hides nothing),
+    "test_call" (regex for a test-call line), "skip_markers" (regex),
     "skip_blocks" (regex for a line that opens a skipped block).
   * A plan reviewer (12 §2) runs it with an empty directory as the test root and reads only
     "requirements without a task".
@@ -69,10 +76,38 @@ def load_cfg(*starts):
                         die(f'{c}: invalid JSON ({e})')
     return {}
 
+def without_changelog(text):
+    """The spec minus its changelog text, so a changelog line that starts with an id is a
+    reference, never a definition. Skips a heading whose title names a changelog up to the next
+    heading of the same or a higher level, and the list directly under a bare CHANGELOG label."""
+    name = r'(?:change\s?log|revision history)'
+    out, skip_level, in_label_list, seen_item = [], None, False, False
+    for line in text.splitlines():
+        m = re.match(r'^(#{1,6})\s+(.*)$', line)
+        if m:
+            in_label_list = False
+            if skip_level is not None and len(m.group(1)) <= skip_level:
+                skip_level = None
+            # only a heading that is the changelog and nothing else ("## Changelog", "## 16. Change log"):
+            # "## 13. Releases and changelog" may hold requirement definitions
+            if skip_level is None and re.match(r'^\W*(?:\d+[a-z]?(?:\.\d+)*[.)]?\s+)?(?:the\s+)?' + name + r'\W*$', m.group(2), re.I):
+                skip_level = len(m.group(1))
+        elif skip_level is None and re.match(r'^\s*\**' + name + r'\s*:?\s*\**:?\s*$', line, re.I):
+            in_label_list, seen_item = True, False
+            continue
+        elif in_label_list and not line.strip():
+            if seen_item:
+                in_label_list = False              # the blank line after the list ends it
+        elif in_label_list:
+            seen_item = True                       # one blank line between the label and its list is fine
+        if skip_level is None and not in_label_list:
+            out.append(line)
+    return '\n'.join(out)
+
 def spec_requirements(spec_text):
     """{rid: milestone|None}, duplicates, and ids referenced but never defined."""
     defs, dups = {}, []
-    for m in DEF.finditer(spec_text):
+    for m in DEF.finditer(without_changelog(spec_text)):
         rid, ms = m.group(1), m.group(3)
         if rid in defs:
             dups.append(rid)
@@ -106,7 +141,8 @@ def test_coverage(roots, cfg):
     proven, skipped_only, mentioned = {}, set(), set()
     for root in roots:
         for p in pathlib.Path(root).rglob('*'):
-            if not p.is_file() or (set(p.parts) & skip_dirs) or not test_file.search(p.relative_to(root).as_posix()):
+            rel = p.relative_to(root)                      # skip names match below the root only: a root inside `.../build/…` or a worktree folder hides nothing
+            if not p.is_file() or (set(rel.parts[:-1]) & skip_dirs) or not test_file.search(rel.as_posix()):
                 continue
             deco, deco_depth, block_indent = [], 0, None   # decorator run above the current line; indent of an open skipped block
             text = p.read_text(errors='ignore')
